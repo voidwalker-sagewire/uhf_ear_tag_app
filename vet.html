@@ -151,10 +151,17 @@
 </div>
 
 <div class="input-bar">
+  <section style="padding:8px 0">
+    <div id="dccRecordStatus" role="status" style="font-size:0.8rem">DCC records disconnected. Connect to use treatments and weights.</div>
+    <button type="button" onclick="connectDCC()">Connect DCC 2.1</button>
+    <button type="button" onclick="disconnectDCC()">Disconnect records</button>
+    <a href="/" style="color:inherit">Google sign-in at Scanner</a>
+    <div id="dccAnimalChoices"></div>
+  </section>
   <div class="context-row">
     <input class="ctx-input" id="ctxPasture" placeholder="📍 Pasture (optional)" />
     <input class="ctx-input" id="ctxWeather" placeholder="🌤 Weather (optional)" />
-    <input class="ctx-input" id="ctxTag" placeholder="🏷 Tag EPC (optional)" />
+    <input class="ctx-input" id="ctxTag" placeholder="🏷 Ear tag, UHF or LIN (optional)" />
   </div>
   <div class="input-row">
     <textarea id="questionInput" placeholder="Describe what you're seeing... plain language is fine." rows="1"></textarea>
@@ -170,6 +177,7 @@
   </div>
 </div>
 
+<script src="dcc-records.js?v=1"></script>
 <script>
 (function() {
   // ── CONFIG ──
@@ -181,6 +189,24 @@
   var MAX_HISTORY = 8;
   var isLoading = false;
   var pendingPhoto = null;  // base64 encoded photo
+
+  var recordsBridge = DCCRecords.create({
+    storage: localStorage, fetch: window.fetch.bind(window), api: API_BASE,
+    status: function(message) { document.getElementById('dccRecordStatus').textContent=message; },
+    reset: function() { conversationHistory=[]; clearPhoto(); document.getElementById('chatWrap').innerHTML=''; document.getElementById('dccAnimalChoices').innerHTML=''; document.getElementById('ctxTag').value=''; },
+    choices: function(choices) {
+      var panel=document.getElementById('dccAnimalChoices');panel.innerHTML='';
+      choices.forEach(function(a){
+        var b=document.createElement('button');b.type='button';b.className='ctx-input';
+        b.textContent='Tag '+a.EarTag+' • '+a.AnimalType+' • '+(a.BirthDate || a.Origin || 'birth unknown')+' • UHF …'+(a.UHFNumber || '').slice(-6)+' • '+a.Status;
+        b.onclick=function(){recordsBridge.select(a.LIN);};panel.appendChild(b);
+      });
+    }
+  });
+  window.connectDCC=function(){return recordsBridge.connect().catch(function(e){addMessage('assistant',e.message);});};
+  window.disconnectDCC=function(){recordsBridge.disconnect();};
+  window.addEventListener('storage',function(e){if(e.key==='hm_auth_session'||e.key==='hm_user_email')recordsBridge.accountChanged();});
+  if(recordsBridge.enabled())window.connectDCC();
 
   // Check API status on load
   function checkStatus() {
@@ -312,11 +338,7 @@
     dbgTimerStart();
     var _t0 = Date.now();
 
-    fetch(API_BASE + '/vet/ask', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(requestBody)
-    })
+    recordsBridge.request(requestBody)
     .then(function(r) {
       return r.json().then(function(data) {
         return { ok: r.ok, status: r.status, data: data };
@@ -353,6 +375,7 @@
       } else {
         dbg('⑤ ✓ answer received: ' + data.answer.length + ' chars — rendering now');
       }
+      recordsBridge.show(data);
       addAssistantMessage(data);
       // Add DAVE's answer to conversation history
       if (data.answer) {
@@ -369,7 +392,7 @@
       dbg('   → this is a network / connection problem, not the server');
       typingEl.remove();
       console.error('DAVE fetch error:', err);
-      addMessage('assistant', '❌ Could not reach DAVE: ' + err.message);
+      addMessage('assistant', recordsBridge.enabled() ? 'DCC history was not loaded: ' + err.message : '❌ Could not reach DAVE: ' + err.message);
     })
     .finally(function() {
       isLoading = false;
@@ -441,6 +464,12 @@
     if (data.animal_context) {
       var ac = data.animal_context;
       var cardLines = [];
+      if(ac.animal && ac.counts) {
+        cardLines.push(ac.counts.treatments+' treatment entries; '+ac.counts.weights+' weight entries');
+        if(ac.weights.length)cardLines.push('Last recorded weight: '+ac.weights[0].WeightLb+' lb on '+ac.weights[0].WeighedAt);
+        cardLines.push(ac.coverage);
+        ac=Object.assign({},ac,{tag:ac.animal.EarTag});
+      }
       if (ac.sex) cardLines.push(ac.sex);
       if (ac.breed) cardLines.push(ac.breed);
       if (ac.color) cardLines.push(ac.color);
