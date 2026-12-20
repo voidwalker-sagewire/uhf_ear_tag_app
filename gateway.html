@@ -1185,8 +1185,10 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     .then(function(data){
       if(epoch!==onboardingAccountEpoch) throw new Error('Sign-in cancelled');
       if(!data.session_token)throw new Error('Sign-in server update is required');
-      localStorage.setItem('hm_auth_session',data.session_token);
       if(!data.access_token)throw new Error('Auth server returned no access token');
+      if(finishDaveSignIn(data))return;
+      if(localStorage.getItem('hm_user_email') && localStorage.getItem('hm_user_email')!==data.email)clearDaveDeviceSession();
+      localStorage.setItem('hm_auth_session',data.session_token);
       accessToken=data.access_token;signedInEmail=data.email||'';
       localStorage.setItem('hm_google_token',data.access_token);
       localStorage.setItem('hm_google_token_time',Date.now().toString());
@@ -1255,10 +1257,16 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
   showScreen('loginScreen');
   /* Runs immediately when the page loads. */ (function checkAuthOnLoad() {
   var params = new URLSearchParams(window.location.search);
+  var daveLogin = params.get('return_to') === 'dave';
+  if (daveLogin) sessionStorage.setItem('hm_return_to_dave_v1', Date.now().toString());
   var code = params.get('code');
   debugLog('Application loaded',{hasAuthorizationCode:!!code,hasSavedEmail:!!localStorage.getItem('hm_user_email')});
   if (code) {
     exchangeCodeForToken(code);
+    return;
+  }
+  if (daveLogin) {
+    window.signIn();
     return;
   }
   var savedEmail = localStorage.getItem('hm_user_email');
@@ -1277,6 +1285,7 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     var deviceSession=localStorage.getItem('hm_auth_session');
     if(deviceSession) fetch(AUTH_SERVER+'/scout/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+deviceSession}}).catch(function(){});
     localStorage.removeItem('hm_auth_session');
+    clearDaveDeviceSession();
     accessToken=null;
     localStorage.removeItem('hm_google_token');
     localStorage.removeItem('hm_google_token_time');
@@ -1298,6 +1307,25 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     if(operationInput){operationInput.value='';operationInput.disabled=false;}
     showScreen('loginScreen');
   };
+  function clearDaveDeviceSession() {
+    var savedDave = localStorage.getItem('dave_auth_session');
+    localStorage.removeItem('dave_auth_session');
+    localStorage.removeItem('dave_user_email');
+    if (savedDave) fetch(AUTH_SERVER+'/scout/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+savedDave}}).catch(function(){});
+  }
+  function finishDaveSignIn(data) {
+    var daveReturn = Number(sessionStorage.getItem('hm_return_to_dave_v1') || 0);
+    sessionStorage.removeItem('hm_return_to_dave_v1');
+    if (!(daveReturn > 0 && Date.now() >= daveReturn && Date.now() - daveReturn < 10 * 60 * 1000)) return false;
+    // Keep Scanner's verified account/operation unchanged. Dave checks the
+    // selected Google account's actual workbook permission independently.
+    clearDaveDeviceSession();
+    localStorage.setItem('dave_auth_session',data.session_token);
+    localStorage.setItem('dave_user_email',data.email || '');
+    localStorage.setItem('dave_dcc_enabled','1');
+    window.location.replace('/vet.html?dcc_signed_in=1');
+    return true;
+  }
   function onSignedIn() {
     return resolveGatewayTenant();
   }
@@ -2348,4 +2376,5 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
 </script>
 </body>
 </html>
+
 
