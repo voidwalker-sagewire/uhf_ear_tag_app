@@ -4,24 +4,26 @@
   function create(options) {
     var storage = options.storage, fetcher = options.fetch, api = options.api;
     var preference = storage.getItem('dave_dcc_enabled');
-    var enabled = preference === '1' || (preference !== '0' && !!storage.getItem('hm_auth_session'));
+    var enabled = preference === '1' || (preference !== '0' && !!(storage.getItem('dave_auth_session') || storage.getItem('hm_auth_session')));
     var selected = null, epoch = 0;
     function status(message) { if (options.status) options.status(message); }
     function reset() { selected = null; epoch++; if (options.reset) options.reset(); }
+    function signInError(message) { var error=new Error(message);error.code='DCC_SIGN_IN_REQUIRED';return error; }
+    function currentSession() { return storage.getItem('dave_auth_session') || storage.getItem('hm_auth_session'); }
     async function token() {
-      var session = storage.getItem('hm_auth_session');
-      if (!session) throw new Error('Sign in at the Scanner first, then return here and connect DCC 2.1.');
+      var session = currentSession();
+      if (!session) throw signInError('Use Sign in for DCC records in this window. Choose the Google account that can open the current DCC 2.1 workbook.');
       var r = await fetcher('https://scout-auth.herdmate.ag/scout/auth/refresh', {
         method: 'POST', headers: {'Content-Type':'application/json', Authorization:'Bearer '+session},
         body: JSON.stringify({})
       });
       var d = await r.json();
-      if (!r.ok || !d.access_token) throw new Error('Google sign-in needs attention. Sign in at the Scanner again.');
-      if (storage.getItem('hm_auth_session') !== session) throw new Error('Account changed. Connect DCC again.');
+      if (!r.ok || !d.access_token) throw signInError('Google sign-in needs attention. Use Sign in for DCC records in this window.');
+      if (currentSession() !== session) throw new Error('Account changed. Connect DCC again.');
       return d.access_token;
     }
     async function authenticated(path, body) {
-      var before = epoch, session = storage.getItem('hm_auth_session');
+      var before = epoch, session = currentSession();
       var access = await token();
       if (before !== epoch) throw new Error('Records connection changed. Try again.');
       var opts = {method: body ? 'POST':'GET', cache:'no-store', headers:{Authorization:'Bearer '+access}};
@@ -29,9 +31,13 @@
       var r = await fetcher(api + path, opts);
       // Never render a delayed response after disconnect or account switch.
       var text = await r.text(), data;
-      if (before !== epoch || storage.getItem('hm_auth_session') !== session) throw new Error('Account changed. Previous animal data was discarded.');
+      if (before !== epoch || currentSession() !== session) throw new Error('Account changed. Previous animal data was discarded.');
       try { data = JSON.parse(text); } catch (_) { throw new Error('DCC connection returned an unreadable response.'); }
-      if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'DCC records could not be loaded.');
+      if (!r.ok) {
+        var message=typeof data.detail === 'string' ? data.detail : 'DCC records could not be loaded.';
+        if(r.status===403)message+=' Choose the Google account that can open the current DCC 2.1 workbook using Sign in for DCC records.';
+        var error=new Error(message);error.code=r.status===403?'DCC_ACCESS_DENIED':'DCC_RECORDS_ERROR';error.status=r.status;throw error;
+      }
       return {ok:true,status:r.status,json:async function(){return data;}};
     }
     return {
@@ -46,7 +52,7 @@
         } catch(e) { status('DCC not connected: '+e.message); throw e; }
       },
       disconnect:function(){enabled=false;storage.setItem('dave_dcc_enabled','0');reset();status('DCC records disconnected. General Dave questions only.');},
-      accountChanged:function(){reset();status('Account changed. Connect DCC 2.1 again.');},
+      accountChanged:function(key){if(key==='hm_auth_session'||key==='hm_user_email'){storage.removeItem('dave_auth_session');storage.removeItem('dave_user_email');}reset();status('Account changed. Connect DCC 2.1 again.');},
       select:function(lin){selected=lin;if(options.reset)options.reset();status('Animal selected. Ask your question again.');},
       request:async function(body){
         if (!enabled) {
@@ -74,3 +80,4 @@
   if(typeof module!=='undefined' && module.exports)module.exports={create:create};
   else root.DCCRecords={create:create};
 })(typeof window!=='undefined'?window:globalThis);
+

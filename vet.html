@@ -155,7 +155,8 @@
     <div id="dccRecordStatus" role="status" style="font-size:0.8rem">DCC records disconnected. Connect to use treatments and weights.</div>
     <button type="button" onclick="connectDCC()">Connect DCC 2.1</button>
     <button type="button" onclick="disconnectDCC()">Disconnect records</button>
-    <a href="/" style="color:inherit">Google sign-in at Scanner</a>
+    <button type="button" onclick="signInDCC()">Sign in for DCC records</button>
+    <div style="font-size:0.75rem;margin-top:5px">Choose the Google account that can open your current DCC 2.1 records. Sign-in returns here automatically.</div>
     <div id="dccAnimalChoices"></div>
   </section>
   <div class="context-row">
@@ -177,7 +178,7 @@
   </div>
 </div>
 
-<script src="dcc-records.js?v=1"></script>
+<script src="dcc-records.js?v=2"></script>
 <script>
 (function() {
   // ── CONFIG ──
@@ -203,9 +204,10 @@
       });
     }
   });
+  window.signInDCC=function(){window.location.assign('/?return_to=dave');};
   window.connectDCC=function(){return recordsBridge.connect().catch(function(e){addMessage('assistant',e.message);});};
   window.disconnectDCC=function(){recordsBridge.disconnect();};
-  window.addEventListener('storage',function(e){if(e.key==='hm_auth_session'||e.key==='hm_user_email')recordsBridge.accountChanged();});
+  window.addEventListener('storage',function(e){if(e.key==='hm_auth_session'||e.key==='hm_user_email'||e.key==='dave_auth_session'||e.key==='dave_user_email')recordsBridge.accountChanged(e.key);});
   if(recordsBridge.enabled())window.connectDCC();
 
   // Check API status on load
@@ -388,8 +390,7 @@
     .catch(function(err) {
       dbgTimerStop();
       var secs = ((Date.now() - _t0) / 1000).toFixed(1);
-      dbg('✗ FETCH FAILED after ' + secs + 's: ' + err.message);
-      dbg('   → this is a network / connection problem, not the server');
+      dbg('✗ REQUEST STOPPED after ' + secs + 's' + (err.code ? ' ['+err.code+']' : '') + ': ' + err.message);
       typingEl.remove();
       console.error('DAVE fetch error:', err);
       addMessage('assistant', recordsBridge.enabled() ? 'DCC history was not loaded: ' + err.message : '❌ Could not reach DAVE: ' + err.message);
@@ -722,3 +723,4 @@
 </script>
 </body>
 </html>
+

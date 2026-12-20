@@ -10,6 +10,7 @@ function context(overrides = {}) {
   const storage = new Map();
   return vm.createContext({URLSearchParams, window:{location:{pathname:'/gateway.html',search:''}},
     localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
+    sessionStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     operationId:'stale',sheetId:'stale-sheet',operationName:'Stale',operationFeatures:{},
     onboardingAccountEpoch:0,queueFlushPromise:null,showGatewayOnboarding(){},gatewayTenantMode:true,accessToken:'fake-token',signedInEmail:'test@example.com',
     SCOUT_CONFIG_API:'https://example.invalid/config',
@@ -75,3 +76,4 @@ for (const owner of ['a', null]) {
     assert.equal(requests,0);assert.equal(queue.length,1);
   });
 }
+
