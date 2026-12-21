@@ -31,7 +31,7 @@ test('Google callback saves private session before returning to Dave, without al
  s.c.exchangeCodeForToken('example-code');await new Promise(setImmediate);
  assert.equal(s.local.get('dave_auth_session'),'private-session');assert.equal(s.local.get('dave_user_email'),'owner@example.com');
  assert.equal(s.local.get('hm_auth_session'),'scanner-dcc-session');assert.equal(s.local.get('hm_user_email'),'scanner@example.com');
- assert.deepEqual(s.calls.return,['/vet.html?dcc_signed_in=1']);assert.equal(s.calls.tenant,0);
+ assert.deepEqual(s.calls.return,['/dcc-vet.html?dcc_signed_in=1']);assert.equal(s.calls.tenant,0);
  assert.equal(s.session.has('hm_return_to_dave_v1'),false);
  assert.ok(!s.calls.return[0].includes('private-session'));assert.ok(!s.calls.return[0].includes('google-access'));
 });
@@ -80,4 +80,9 @@ test('Dave sign-in uses same-window navigation and errors do not claim a network
  assert.match(page,/window\.signInDCC=function\(\)\{window\.location\.assign\('\/\?return_to=dave'\)/);
  assert.ok(!page.includes('this is a network / connection problem, not the server'));
  assert.match(page,/REQUEST STOPPED/);assert.match(page,/dcc-records\.js\?v=2/);
+});
+test('fresh records entry always checks access and shows its own build',()=>{
+ const page=fs.readFileSync(path.join(__dirname,'..','dcc-vet.html'),'utf8');
+ assert.match(page,/records-3/);assert.match(page,/dcc-records\.js\?v=3/);assert.match(page,/\n  window\.connectDCC\(\);/);
+ assert.match(source,/window\.location\.replace\('\/dcc-vet\.html\?dcc_signed_in=1'\)/);
 });

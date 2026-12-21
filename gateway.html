@@ -1323,7 +1323,7 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     localStorage.setItem('dave_auth_session',data.session_token);
     localStorage.setItem('dave_user_email',data.email || '');
     localStorage.setItem('dave_dcc_enabled','1');
-    window.location.replace('/vet.html?dcc_signed_in=1');
+    window.location.replace('/dcc-vet.html?dcc_signed_in=1');
     return true;
   }
   function onSignedIn() {
