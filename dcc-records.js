@@ -5,9 +5,11 @@
     var storage = options.storage, fetcher = options.fetch, api = options.api;
     var preference = storage.getItem('dave_dcc_enabled');
     var enabled = preference === '1' || (preference !== '0' && !!(storage.getItem('dave_auth_session') || storage.getItem('hm_auth_session')));
-    var selected = null, epoch = 0;
+    var selected = null, epoch = 0, pending = null, lastChoices = [];
     function status(message) { if (options.status) options.status(message); }
-    function reset() { selected = null; epoch++; if (options.reset) options.reset(); }
+    function animalStatus(message) { if(options.animalStatus)options.animalStatus(message);else status(message); }
+    function connection(connected) { if(options.connection)options.connection(connected); }
+    function reset() { selected = null; pending = null; lastChoices = []; epoch++; if (options.reset) options.reset(); }
     function signInError(message) { var error=new Error(message);error.code='DCC_SIGN_IN_REQUIRED';return error; }
     function currentSession() { return storage.getItem('dave_auth_session') || storage.getItem('hm_auth_session'); }
     async function token() {
@@ -44,16 +46,22 @@
       enabled:function(){return enabled;},
       connect:async function(){
         reset(); enabled=true; storage.setItem('dave_dcc_enabled','1');
-        status('Checking DCC 2.1 access…');
+        connection(false); status('Checking DCC 2.1 access…');
         try {
           var r=await authenticated('/vet/records/status'), d=await r.json();
-          status('Connected to DCC 2.1 • read only • treatments + weights • '+d.email);
+          connection(true); status('Connected to DCC 2.1 • read only • treatments + weights • '+d.email);
           return d;
-        } catch(e) { status('DCC not connected: '+e.message); throw e; }
+        } catch(e) { connection(false); status('DCC not connected: '+e.message); throw e; }
       },
-      disconnect:function(){enabled=false;storage.setItem('dave_dcc_enabled','0');reset();status('DCC records disconnected. General Dave questions only.');},
-      accountChanged:function(key){if(key==='hm_auth_session'||key==='hm_user_email'){storage.removeItem('dave_auth_session');storage.removeItem('dave_user_email');}reset();status('Account changed. Connect DCC 2.1 again.');},
-      select:function(lin){selected=lin;if(options.reset)options.reset();status('Animal selected. Ask your question again.');},
+      disconnect:function(){enabled=false;storage.setItem('dave_dcc_enabled','0');reset();connection(false);status('DCC records disconnected. General Dave questions only.');},
+      accountChanged:function(key){if(key==='hm_auth_session'||key==='hm_user_email'){storage.removeItem('dave_auth_session');storage.removeItem('dave_user_email');}reset();connection(false);status('Account changed. Connect DCC 2.1 again.');},
+      select:function(lin){
+        if(pending && !lastChoices.some(function(a){return a.LIN===lin;}))return;
+        var resume=pending;pending=null;lastChoices=[];selected=lin;
+        if(options.reset)options.reset();
+        animalStatus(resume && options.resume ? 'Loading selected animal’s records…' : 'Animal selected. Ask your question again.');
+        if(resume && options.resume)options.resume(Object.assign({},resume,{conversation_history:[],animal_lin:lin}));
+      },
       request:async function(body){
         if (!enabled) {
           // Do not silently use an old browser-local spreadsheet with legacy
@@ -63,16 +71,23 @@
         }
         body.records_mode='dcc21'; body.animal_lin=selected;
         body.herdmate_sheet_id=null; body.google_user_email=null;
-        try { return await authenticated('/vet/ask',body); }
-        catch(e){status('DCC history unavailable: '+e.message);throw e;}
+        try {
+          var r=await authenticated('/vet/ask',body), data=await r.json();
+          if(!data.records_status)throw new Error('The response did not include DCC records status. Reconnect records before continuing.');
+          connection(true);status('Connected to DCC 2.1 • read only • treatments + weights');
+          lastChoices=data.records_status.choices || [];
+          pending=lastChoices.length ? Object.assign({},body,{conversation_history:[]}) : null;
+          return r;
+        }
+        catch(e){pending=null;lastChoices=[];connection(false);status('DCC history unavailable: '+e.message);throw e;}
       },
       show:function(data){
         var info=data.records_status;
         if(!info)return;
         if(info.status==='found') {
           selected=info.animal.LIN;
-          status('DCC 2.1 • Tag '+info.animal.EarTag+' • '+info.animal.AnimalType+' • '+info.counts.treatments+' treatment entries • '+info.counts.weights+' weight entries • read '+new Date(info.read_at).toLocaleString());
-        } else { selected=null; status(info.message || 'No animal selected.'); }
+          animalStatus('Selected: Tag '+info.animal.EarTag+' • '+info.animal.AnimalType+' • '+info.counts.treatments+' treatment entries • '+info.counts.weights+' weight entries • read '+new Date(info.read_at).toLocaleString());
+        } else { selected=null; animalStatus(info.message || 'No animal selected.'); }
         if(options.choices)options.choices(info.choices || []);
       }
     };
@@ -80,4 +95,5 @@
   if(typeof module!=='undefined' && module.exports)module.exports={create:create};
   else root.DCCRecords={create:create};
 })(typeof window!=='undefined'?window:globalThis);
+
 

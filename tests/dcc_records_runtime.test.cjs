@@ -5,7 +5,7 @@ function setup(handler){
   const values=new Map([['hm_auth_session','private-session']]);const calls=[],states=[];
   const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   const response=d=>({ok:true,status:200,json:async()=>d,text:async()=>JSON.stringify(d)});
-  const fetch=async(url,opts)=>{calls.push({url,opts});if(url.includes('/refresh'))return response({access_token:'verified-access'});return handler?handler(url,opts,response):response({email:'real@example.com'});};
+  const fetch=async(url,opts)=>{calls.push({url,opts});if(url.includes('/refresh'))return response({access_token:'verified-access'});return handler?handler(url,opts,response):response(url.endsWith('/vet/ask')?{records_status:{status:'found',animal:{LIN:'lin-1'}}}:{email:'real@example.com'});};
   return {bridge:create({storage,fetch,api:'https://dave.invalid',status:m=>states.push(m)}),values,calls,states,response};
 }
 test('connect authenticates and checks actual records coverage',async()=>{
@@ -39,4 +39,30 @@ test('account switch discards in-flight private reply',async()=>{
  let release;const s=setup((url,opts,response)=>url.endsWith('/status')?response({email:'a'}):new Promise(r=>{release=()=>r(response({answer:'private'}));}));
  await s.bridge.connect();const pending=s.bridge.request({question:'history'});await new Promise(r=>setImmediate(r));
  s.values.set('hm_auth_session','other-session');s.bridge.accountChanged();release();await assert.rejects(pending,/Account changed/);
+});
+
+
+test('choosing a reused tag resumes the original photo question with clean history',async()=>{
+ const values=new Map([['dave_auth_session','session']]);let resumed, resets=0;const statuses=[];
+ const payload={answer:'Choose',records_status:{status:'clarification_required',message:'Choose animal',choices:[{LIN:'spring-149'}]}};
+ const bridge=create({storage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},api:'https://dave.invalid',
+  fetch:async url=>({ok:true,status:200,json:async()=>({access_token:'access'}),text:async()=>JSON.stringify(payload)}),status:m=>statuses.push(m),animalStatus:()=>{},reset:()=>resets++,resume:b=>resumed=b});
+ const body={question:'What is recorded for calf 149?',image_base64:'synthetic-photo',image_type:'image/jpeg',pasture:'Barn',conversation_history:[{role:'assistant',content:'old animal'}]};
+ const r=await bridge.request(body);bridge.show(await r.json());
+ bridge.select('not-one-of-the-choices');assert.equal(resumed,undefined);
+ bridge.select('spring-149');assert.equal(resets,1);assert.equal(resumed.question,body.question);assert.equal(resumed.image_base64,'synthetic-photo');assert.equal(resumed.pasture,'Barn');assert.equal(resumed.animal_lin,'spring-149');assert.deepEqual(resumed.conversation_history,[]);
+ assert.ok(statuses.at(-1).includes('Connected'));
+});
+
+test('disconnect forgets a pending question and its photo',async()=>{
+ let resumed=false;const values=new Map([['hm_auth_session','session']]);
+ const bridge=create({storage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},api:'https://dave.invalid',resume:()=>resumed=true,
+ fetch:async url=>({ok:true,status:200,json:async()=>({access_token:'access'}),text:async()=>JSON.stringify({records_status:{status:'clarification_required',choices:[{LIN:'one'}]}})})});
+ await bridge.request({question:'photo question',image_base64:'private-photo'});bridge.disconnect();bridge.select('one');assert.equal(resumed,false);
+});
+
+test('a successful HTTP reply without records evidence cannot masquerade as a connection',async()=>{
+ const s=setup((url,opts,response)=>response({answer:'General answer only'}));
+ await assert.rejects(s.bridge.request({question:'records'}),/did not include DCC records status/);
+ assert.match(s.states.at(-1),/unavailable/);
 });

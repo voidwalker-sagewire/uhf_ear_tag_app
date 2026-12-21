@@ -83,6 +83,7 @@ test('Dave sign-in uses same-window navigation and errors do not claim a network
 });
 test('fresh records entry always checks access and shows its own build',()=>{
  const page=fs.readFileSync(path.join(__dirname,'..','dcc-vet.html'),'utf8');
- assert.match(page,/records-3/);assert.match(page,/dcc-records\.js\?v=3/);assert.match(page,/\n  window\.connectDCC\(\);/);
+ assert.match(page,/records-4/);assert.match(page,/dcc-records\.js\?v=4/);assert.match(page,/\n  window\.connectDCC\(\);/);
  assert.match(source,/window\.location\.replace\('\/dcc-vet\.html\?dcc_signed_in=1'\)/);
 });
+
