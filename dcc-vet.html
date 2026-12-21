@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -75,6 +75,45 @@
   .empty-desc { font-size:0.82rem; line-height:1.7; max-width:280px; margin:0 auto; }
   .quick-q { display:inline-block; background:var(--orange-dim); border:1px solid var(--orange-muted); border-radius:8px; color:var(--orange); font-size:0.78rem; padding:6px 12px; margin:4px; cursor:pointer; }
   .quick-q:hover { background:var(--orange); color:#000; }
+
+  /* One document scroll: records, choices and replies never sit under a fixed bar. */
+  html { scroll-padding-top:12px; }
+  body { min-height:100dvh; overflow-wrap:anywhere; }
+  header { position:static; flex-wrap:wrap; }
+  header > div:first-child { flex:1 1 200px; min-width:0; }
+  .logo { font-size:1.3rem; }
+  .hdr-right { flex-wrap:wrap; margin-left:0; }
+  .hdr-btn, .mode-btn { min-height:44px; min-width:44px; }
+  .mode-btn { background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:8px; cursor:pointer; }
+  .records-panel { margin:0 14px 12px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--panel); font-size:.9rem; line-height:1.5; }
+  .records-panel h2 { font-size:1rem; margin-bottom:4px; }
+  .records-panel summary, .optional-context summary { padding:10px 0; min-height:44px; cursor:pointer; }
+  .records-panel p { color:var(--muted); margin-top:8px; }
+  .records-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .records-actions button, .animal-choice { color:var(--text); background:var(--panel2); border:1px solid var(--orange-muted); border-radius:8px; padding:10px 12px; min-height:48px; font:inherit; text-align:left; cursor:pointer; }
+  #dccAnimalStatus:not(:empty) { margin-top:10px; font-weight:600; }
+  #dccAnimalChoices { display:grid; gap:8px; margin-top:8px; }
+  .animal-choice { width:100%; white-space:normal; overflow-wrap:anywhere; }
+  .chat-wrap { flex:1 0 auto; overflow:visible; padding:0 14px 18px; min-width:0; }
+  .msg { min-width:0; scroll-margin-top:12px; }
+  .bubble { max-width:100%; font-size:1rem; overflow-wrap:anywhere; }
+  .input-bar { position:static; z-index:auto; padding:12px 14px max(16px,env(safe-area-inset-bottom)); }
+  .input-row { display:grid; grid-template-columns:52px 52px minmax(0,1fr); }
+  #questionInput { grid-column:1 / -1; width:100%; min-width:0; min-height:88px; font-size:16px; }
+  .ctx-input { flex:1 1 160px; width:100%; min-width:0; min-height:44px; font-size:16px; }
+  .ctx-input::placeholder { font-size:14px; }
+  .ask-btn { min-height:52px; }
+  .empty-state { padding:16px 8px; }
+  .empty-icon { display:none; }
+  .quick-q { min-height:44px; }
+  @media (max-width:600px) {
+    .logo-sub { display:none; }
+    .hdr-right { width:100%; }
+    .disclaimer { font-size:.8rem; }
+  }
+  @media (min-width:900px) {
+    body > :not(header):not(script) { width:min(100%,900px); margin-left:auto; margin-right:auto; }
+  }
 </style>
 </head>
 <body id="app">
@@ -101,7 +140,7 @@
 <details style="margin:8px 14px"><summary style="font-size:0.8rem;cursor:pointer">Connection diagnostics</summary>
 <div id="debugPanel" style="background:#0d0d0d;border:1px solid var(--orange-muted);border-radius:8px;margin:8px 14px 0;padding:10px 12px;font-family:monospace;font-size:0.72rem;color:#8f8;max-height:240px;overflow-y:auto;">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-    <span style="color:var(--orange);font-weight:700;letter-spacing:0.5px;">🔧 DEBUG LOG — records-3</span>
+    <span style="color:var(--orange);font-weight:700;letter-spacing:0.5px;">🔧 DEBUG LOG — records-4</span>
     <button onclick="document.getElementById('dbgBody').innerHTML='';" style="background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:5px;font-size:0.65rem;padding:3px 8px;cursor:pointer;">clear</button>
   </div>
   <div id="dbgTimer" style="color:var(--orange);min-height:1em;"></div>
@@ -117,12 +156,7 @@
 <div id="settingsPanel" style="display:none;background:var(--panel2);border:2px solid var(--orange-muted);border-radius:10px;margin:0 14px 10px;padding:14px;">
   <div style="font-family:Oswald,sans-serif;font-size:0.9rem;color:var(--orange);margin-bottom:10px;letter-spacing:1px;">⚙️ DAVE SETTINGS</div>
 
-  <div style="margin-bottom:10px;">
-    <label style="font-size:0.72rem;color:var(--muted);display:block;margin-bottom:4px;">Your Google Sheet ID (for animal lookup)</label>
-    <input id="sheetIdInput" type="text" placeholder="Paste your Google Sheet ID here"
-      style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.8rem;padding:8px 10px;outline:none;" />
-    <div style="font-size:0.65rem;color:var(--muted);margin-top:3px;">Found in your Google Sheet URL between /d/ and /edit</div>
-  </div>
+  <p style="margin-bottom:10px">DCC records use the connected Google account and the configured DCC 2.1 workbook.</p>
 
   <div style="margin-bottom:10px;">
     <label style="font-size:0.72rem;color:var(--muted);display:block;margin-bottom:4px;">Operation Name</label>
@@ -136,37 +170,47 @@
   <button onclick="toggleSettings()" style="background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-family:Oswald,sans-serif;padding:10px 16px;cursor:pointer;font-size:0.9rem;margin-left:8px;">CANCEL</button>
 </div>
 
-<div class="chat-wrap" id="chatWrap">
+<section class="records-panel" aria-label="DCC animal records">
+  <h2>DCC 2.1 animal records</h2>
+  <div id="dccRecordStatus" role="status">Checking records connection…</div>
+  <details id="dccConnectionControls" open>
+    <summary>Manage connection</summary>
+    <div class="records-actions">
+      <button type="button" onclick="connectDCC()">Connect / recheck</button>
+      <button type="button" onclick="signInDCC()">Sign in for DCC records</button>
+      <button type="button" onclick="disconnectDCC()">Disconnect</button>
+    </div>
+    <p>Choose the Google account that can open your DCC 2.1 records. Sign-in returns here.</p>
+  </details>
+  <div id="dccAnimalStatus" role="status"></div>
+  <div id="dccAnimalChoices" aria-label="Choose the animal"></div>
+</section>
+
+<main class="chat-wrap" id="chatWrap" aria-label="Conversation">
   <div class="empty-state" id="emptyState">
     <div class="empty-icon">🏥</div>
     <div class="empty-title">Hey. I'm DAVE. What's going on with your animal?</div>
     <div class="empty-desc">Describe what you're seeing. Plain language. I'll tell you what it might be and what to do right now.</div>
     <div style="margin-top:16px;">
-      <div class="quick-q" onclick="quickAsk('Calf born weak, won\\'t stand, breathing shallow. What do I do?')">Weak newborn calf</div>
+      <div class="quick-q" onclick="quickAsk('Calf born weak, won\'t stand, breathing shallow. What do I do?')">Weak newborn calf</div>
       <div class="quick-q" onclick="quickAsk('Cow is off feed and standing away from the herd. What should I check?')">Off feed, isolated</div>
       <div class="quick-q" onclick="quickAsk('Calf has scours, yellow watery diarrhea, about 3 days old')">Calf scours</div>
-      <div class="quick-q" onclick="quickAsk('Cow looks like she\\'s been in labor a long time with no calf. When should I assist?')">Difficult calving</div>
+      <div class="quick-q" onclick="quickAsk('Cow looks like she\'s been in labor a long time with no calf. When should I assist?')">Difficult calving</div>
       <div class="quick-q" onclick="quickAsk('Animal is limping on front left leg, what are the common causes in cattle?')">Limping</div>
       <div class="quick-q" onclick="quickAsk('What are signs of pinkeye in cattle and how do I treat it?')">Pinkeye</div>
     </div>
   </div>
-</div>
+</main>
 
-<div class="input-bar">
-  <section style="padding:8px 0">
-    <div style="font-size:0.8rem;font-weight:700">DCC 2.1 animal records • records-3</div>
-    <div id="dccRecordStatus" role="status" style="font-size:0.8rem">DCC records disconnected. Connect to use treatments and weights.</div>
-    <button type="button" onclick="connectDCC()">Connect DCC 2.1</button>
-    <button type="button" onclick="disconnectDCC()">Disconnect records</button>
-    <button type="button" onclick="signInDCC()">Sign in for DCC records</button>
-    <div style="font-size:0.75rem;margin-top:5px">Choose the Google account that can open your current DCC 2.1 records. Sign-in returns here automatically.</div>
-    <div id="dccAnimalChoices"></div>
-  </section>
+<div class="input-bar" aria-label="Ask Dave">
+  <details class="optional-context"><summary>Optional animal tag, pasture and weather</summary>
   <div class="context-row">
     <input class="ctx-input" id="ctxPasture" placeholder="📍 Pasture (optional)" />
     <input class="ctx-input" id="ctxWeather" placeholder="🌤 Weather (optional)" />
     <input class="ctx-input" id="ctxTag" placeholder="🏷 Ear tag, UHF or LIN (optional)" />
   </div>
+  </details>
+  <label for="questionInput">Ask about records or describe what you see</label>
   <div class="input-row">
     <textarea id="questionInput" placeholder="Describe what you're seeing... plain language is fine." rows="1"></textarea>
     <button class="ask-btn" id="micBtn" onclick="toggleVoiceInput()" style="background:var(--orange-dim);border:2px solid var(--orange-muted);color:var(--orange);min-width:52px;font-size:1.2rem;" title="Speak your question">🎤</button>
@@ -181,7 +225,7 @@
   </div>
 </div>
 
-<script src="dcc-records.js?v=3"></script>
+<script src="dcc-records.js?v=4"></script>
 <script>
 (function() {
   // ── CONFIG ──
@@ -197,21 +241,24 @@
   var recordsBridge = DCCRecords.create({
     storage: localStorage, fetch: window.fetch.bind(window), api: API_BASE,
     status: function(message) { document.getElementById('dccRecordStatus').textContent=message; },
-    reset: function() { conversationHistory=[]; clearPhoto(); document.getElementById('chatWrap').innerHTML=''; document.getElementById('dccAnimalChoices').innerHTML=''; document.getElementById('ctxTag').value=''; },
+    connection: function(connected) { document.getElementById('dccConnectionControls').open=!connected; },
+    animalStatus: function(message) { document.getElementById('dccAnimalStatus').textContent=message; },
+    resume: function(body) { window.askQuestion(body); },
+    reset: function() { conversationHistory=[]; clearPhoto(); document.getElementById('chatWrap').innerHTML=''; document.getElementById('dccAnimalChoices').innerHTML=''; document.getElementById('ctxTag').value=''; document.getElementById('dccAnimalStatus').textContent=''; document.getElementById('dbgBody').innerHTML=''; },
     choices: function(choices) {
       var panel=document.getElementById('dccAnimalChoices');panel.innerHTML='';
       choices.forEach(function(a){
-        var b=document.createElement('button');b.type='button';b.className='ctx-input';
-        b.textContent='Tag '+a.EarTag+' • '+a.AnimalType+' • '+(a.BirthDate || a.Origin || 'birth unknown')+' • UHF …'+(a.UHFNumber || '').slice(-6)+' • '+a.Status;
-        b.onclick=function(){recordsBridge.select(a.LIN);};panel.appendChild(b);
+        var b=document.createElement('button');b.type='button';b.className='animal-choice';
+        b.textContent='Tag '+a.EarTag+' • '+a.AnimalType+' • '+(a.BirthDate || a.Origin || 'birth unknown')+' • '+(a.UHFNumber ? 'UHF …'+a.UHFNumber.slice(-6) : 'UHF not recorded')+' • '+a.Status;
+        b.onclick=function(){if(!isLoading)recordsBridge.select(a.LIN);};panel.appendChild(b);
       });
+      if(choices.length)panel.scrollIntoView({block:'center'});
     }
   });
   window.signInDCC=function(){window.location.assign('/?return_to=dave');};
   window.connectDCC=function(){return recordsBridge.connect().catch(function(e){addMessage('assistant',e.message);});};
   window.disconnectDCC=function(){recordsBridge.disconnect();};
   window.addEventListener('storage',function(e){if(e.key==='hm_auth_session'||e.key==='hm_user_email'||e.key==='dave_auth_session'||e.key==='dave_user_email')recordsBridge.accountChanged(e.key);});
-  window.connectDCC();
 
   // Check API status on load
   function checkStatus() {
@@ -289,14 +336,16 @@
     document.getElementById('photoPreviewBar').style.display = 'none';
   };
 
-  window.askQuestion = function() {
+  window.askQuestion = function(resumedBody) {
     if (isLoading) return;
-    var q = document.getElementById('questionInput').value.trim();
+    var q = resumedBody ? resumedBody.question : document.getElementById('questionInput').value.trim();
     if (!q) return;
 
     // Hide empty state
-    document.getElementById('emptyState').style.display = 'none';
+    var empty=document.getElementById('emptyState');
+    if(empty)empty.style.display = 'none';
 
+    document.getElementById('questionInput').blur();
     // Add user message
     addMessage('user', q);
     document.getElementById('questionInput').value = '';
@@ -331,6 +380,8 @@
       google_user_email: googleUserEmail
     };
 
+    if(resumedBody)requestBody=Object.assign({},resumedBody,{conversation_history:[]});
+
     // Attach photo if present
     if (pendingPhoto) {
       requestBody.image_base64 = pendingPhoto.base64;
@@ -343,7 +394,7 @@
     dbgTimerStart();
     var _t0 = Date.now();
 
-    recordsBridge.request(requestBody)
+    return recordsBridge.request(requestBody)
     .then(function(r) {
       return r.json().then(function(data) {
         return { ok: r.ok, status: r.status, data: data };
@@ -382,6 +433,7 @@
       }
       recordsBridge.show(data);
       addAssistantMessage(data);
+      if(data.records_status && (data.records_status.choices || []).length)document.getElementById('dccAnimalChoices').scrollIntoView({block:'center'});
       // Add DAVE's answer to conversation history
       if (data.answer) {
         conversationHistory.push({ role: 'assistant', content: data.answer });
@@ -438,7 +490,7 @@
     bubble.textContent = text;
     div.appendChild(bubble);
     wrap.appendChild(div);
-    wrap.scrollTop = wrap.scrollHeight;
+    div.scrollIntoView({block:'start'});
     return div;
   }
 
@@ -470,8 +522,9 @@
       var cardLines = [];
       if(ac.animal && ac.counts) {
         cardLines.push(ac.counts.treatments+' treatment entries; '+ac.counts.weights+' weight entries');
-        if(ac.weights.length)cardLines.push('Last recorded weight: '+ac.weights[0].WeightLb+' lb on '+ac.weights[0].WeighedAt);
-        cardLines.push(ac.coverage);
+        if(ac.weights && ac.weights.length)cardLines.push('Last recorded weight: '+ac.weights[0].WeightLb+' lb on '+ac.weights[0].WeighedAt);
+        cardLines.push(ac.animal.AnimalType+' • '+(ac.animal.BirthDate || ac.animal.Origin || 'birth unknown')+' • '+(ac.animal.UHFNumber ? 'UHF …'+ac.animal.UHFNumber.slice(-6) : 'UHF not recorded'));
+        cardLines.push(ac.coverage || '');
         ac=Object.assign({},ac,{tag:ac.animal.EarTag});
       }
       if (ac.sex) cardLines.push(ac.sex);
@@ -501,7 +554,7 @@
     }
 
     wrap.appendChild(div);
-    wrap.scrollTop = wrap.scrollHeight;
+    div.scrollIntoView({block:'start'});
     // Speak the answer if DAVE voice is on
     if (ttsEnabled && data.answer) speakText(data.answer);
   }
@@ -515,7 +568,7 @@
     bubble.innerHTML = '<span></span><span></span><span></span>';
     div.appendChild(bubble);
     wrap.appendChild(div);
-    wrap.scrollTop = wrap.scrollHeight;
+    div.scrollIntoView({block:'start'});
     return div;
   }
 
@@ -679,15 +732,14 @@
     var showing = panel.style.display !== 'none';
     if (!showing) {
       // Populate current values
-      document.getElementById('sheetIdInput').value = localStorage.getItem('hm_sheet_id') || '';
       document.getElementById('operationInput').value = localStorage.getItem('hm_operation') || '';
-      var email = localStorage.getItem('hm_user_email') || '';
+      var email = localStorage.getItem('dave_user_email') || localStorage.getItem('hm_user_email') || '';
       var info = document.getElementById('settingsUserInfo');
       if (email) {
-        info.textContent = '✅ Signed in as ' + email;
+        info.textContent = 'Google account: ' + email + '. See records connection status above.';
         info.style.color = 'var(--green)';
       } else {
-        info.textContent = '⚠️ Not signed into Google — sign in at the Scanner first';
+        info.textContent = 'Use Sign in for DCC records to connect your Google account.';
         info.style.color = 'var(--orange)';
       }
     }
@@ -695,9 +747,7 @@
   };
 
   window.saveSettings = function() {
-    var sheetId = document.getElementById('sheetIdInput').value.trim();
     var operation = document.getElementById('operationInput').value.trim();
-    if (sheetId) localStorage.setItem('hm_sheet_id', sheetId);
     if (operation) {
       localStorage.setItem('hm_operation', operation);
       OPERATION = operation;
@@ -719,11 +769,13 @@
   refreshDAVEToken();
 
   // Init
-  dbg('page loaded — records-3');
+  dbg('page loaded — records-4');
   dbg('API_BASE = ' + API_BASE);
   checkStatus();
+  window.connectDCC();
 })();
 </script>
 </body>
 </html>
+
 

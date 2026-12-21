@@ -13,3 +13,13 @@ jobs:
           python-version: '3.12'
       - run: node --test tests/*.test.cjs
       - run: python -m unittest discover -s tests
+  dcc-mobile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium --only-shell
+      - run: python tests/dcc_mobile_browser.py
