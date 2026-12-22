@@ -64,6 +64,8 @@ def scenario(browser, width, height, signed_in=True):
         page.locator('#askBtn').click()
         page.locator('.animal-choice').nth(2).wait_for()
         assert page.locator('.animal-choice').count()==3
+        assert page.locator('.animal-choice').nth(2).inner_text().startswith('UHF 0353 • ear tag 149')
+        assert 'Full UHF fixture000353' in page.locator('.animal-choice').nth(2).inner_text()
         assert 'Connected to DCC' in page.locator('#dccRecordStatus').inner_text()
         bounds()
         # Choices must be reachable in document flow, never overlaid by composer.
@@ -82,6 +84,7 @@ def scenario(browser, width, height, signed_in=True):
         assert requests[1]['conversation_history']==[]
         assert page.locator('.animal-choice').count()==0
         assert '6 treatment entries' in page.locator('#dccAnimalStatus').inner_text()
+        assert page.locator('#dccAnimalStatus').inner_text().startswith('Selected: UHF 0353 • ear tag 149')
         assert '540 lb' in page.locator('#chatWrap').inner_text()
         # Scroll to the very last saved line and verify it is visible and unobscured.
         page.locator('.msg.assistant .bubble').evaluate("e=>{const end=document.createElement('span');end.id='testEnd';end.style.display='block';end.textContent=' LAST LINE';e.appendChild(end)}")

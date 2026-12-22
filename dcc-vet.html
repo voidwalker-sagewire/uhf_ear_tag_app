@@ -140,7 +140,7 @@
 <details style="margin:8px 14px"><summary style="font-size:0.8rem;cursor:pointer">Connection diagnostics</summary>
 <div id="debugPanel" style="background:#0d0d0d;border:1px solid var(--orange-muted);border-radius:8px;margin:8px 14px 0;padding:10px 12px;font-family:monospace;font-size:0.72rem;color:#8f8;max-height:240px;overflow-y:auto;">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-    <span style="color:var(--orange);font-weight:700;letter-spacing:0.5px;">🔧 DEBUG LOG — records-4</span>
+    <span style="color:var(--orange);font-weight:700;letter-spacing:0.5px;">🔧 DEBUG LOG — records-5</span>
     <button onclick="document.getElementById('dbgBody').innerHTML='';" style="background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:5px;font-size:0.65rem;padding:3px 8px;cursor:pointer;">clear</button>
   </div>
   <div id="dbgTimer" style="color:var(--orange);min-height:1em;"></div>
@@ -207,7 +207,7 @@
   <div class="context-row">
     <input class="ctx-input" id="ctxPasture" placeholder="📍 Pasture (optional)" />
     <input class="ctx-input" id="ctxWeather" placeholder="🌤 Weather (optional)" />
-    <input class="ctx-input" id="ctxTag" placeholder="🏷 Ear tag, UHF or LIN (optional)" />
+    <input class="ctx-input" id="ctxTag" placeholder="🏷 UHF last 4 first; ear tag also works" />
   </div>
   </details>
   <label for="questionInput">Ask about records or describe what you see</label>
@@ -225,7 +225,7 @@
   </div>
 </div>
 
-<script src="dcc-records.js?v=4"></script>
+<script src="dcc-records.js?v=5"></script>
 <script>
 (function() {
   // ── CONFIG ──
@@ -249,7 +249,7 @@
       var panel=document.getElementById('dccAnimalChoices');panel.innerHTML='';
       choices.forEach(function(a){
         var b=document.createElement('button');b.type='button';b.className='animal-choice';
-        b.textContent='Tag '+a.EarTag+' • '+a.AnimalType+' • '+(a.BirthDate || a.Origin || 'birth unknown')+' • '+(a.UHFNumber ? 'UHF …'+a.UHFNumber.slice(-6) : 'UHF not recorded')+' • '+a.Status;
+        b.textContent=DCCRecords.animalLabel(a)+' • '+a.AnimalType+' • '+(a.BirthDate || a.Origin || 'birth unknown')+' • '+(a.UHFNumber ? 'Full UHF '+a.UHFNumber : 'UHF not recorded')+' • '+a.Status;
         b.onclick=function(){if(!isLoading)recordsBridge.select(a.LIN);};panel.appendChild(b);
       });
       if(choices.length)panel.scrollIntoView({block:'center'});
@@ -525,7 +525,7 @@
         if(ac.weights && ac.weights.length)cardLines.push('Last recorded weight: '+ac.weights[0].WeightLb+' lb on '+ac.weights[0].WeighedAt);
         cardLines.push(ac.animal.AnimalType+' • '+(ac.animal.BirthDate || ac.animal.Origin || 'birth unknown')+' • '+(ac.animal.UHFNumber ? 'UHF …'+ac.animal.UHFNumber.slice(-6) : 'UHF not recorded'));
         cardLines.push(ac.coverage || '');
-        ac=Object.assign({},ac,{tag:ac.animal.EarTag});
+        ac=Object.assign({},ac,{identityLabel:DCCRecords.animalLabel(ac.animal)});
       }
       if (ac.sex) cardLines.push(ac.sex);
       if (ac.breed) cardLines.push(ac.breed);
@@ -539,7 +539,7 @@
 
       var card = document.createElement('div');
       card.style.cssText = 'background:var(--orange-dim);border:1px solid var(--orange-muted);border-radius:8px;padding:8px 12px;margin-top:6px;font-size:0.78rem;';
-      card.innerHTML = '<div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:var(--orange);margin-bottom:4px;font-family:Oswald,sans-serif;">🐄 Tag #' + esc(String(ac.tag || '')) + ' — ' + esc(String(ac.source || '')) + '</div>' +
+      card.innerHTML = '<div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:var(--orange);margin-bottom:4px;font-family:Oswald,sans-serif;">🐄 ' + esc(ac.identityLabel || ('Tag #'+String(ac.tag || ''))) + ' — ' + esc(String(ac.source || '')) + '</div>' +
         '<div style="color:var(--text);line-height:1.6;">' + cardLines.map(function(l){return esc(l);}).join(' · ') + '</div>';
       div.appendChild(card);
     }
@@ -769,7 +769,7 @@
   refreshDAVEToken();
 
   // Init
-  dbg('page loaded — records-4');
+  dbg('page loaded — records-5');
   dbg('API_BASE = ' + API_BASE);
   checkStatus();
   window.connectDCC();

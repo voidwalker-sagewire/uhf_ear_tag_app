@@ -86,14 +86,18 @@
         if(!info)return;
         if(info.status==='found') {
           selected=info.animal.LIN;
-          animalStatus('Selected: Tag '+info.animal.EarTag+' • '+info.animal.AnimalType+' • '+info.counts.treatments+' treatment entries • '+info.counts.weights+' weight entries • read '+new Date(info.read_at).toLocaleString());
+          animalStatus('Selected: '+animalLabel(info.animal)+' • '+info.animal.AnimalType+' • '+info.counts.treatments+' treatment entries • '+info.counts.weights+' weight entries • read '+new Date(info.read_at).toLocaleString());
         } else { selected=null; animalStatus(info.message || 'No animal selected.'); }
         if(options.choices)options.choices(info.choices || []);
       }
     };
   }
-  if(typeof module!=='undefined' && module.exports)module.exports={create:create};
-  else root.DCCRecords={create:create};
+  function animalLabel(animal){
+    var uhf=String(animal.UHFNumber || '').trim(), ear=String(animal.EarTag || '');
+    return uhf.length>=4 ? 'UHF '+uhf.slice(-4)+(ear ? ' • ear tag '+ear : '') : (ear ? 'Ear tag '+ear : 'LIN '+animal.LIN);
+  }
+  if(typeof module!=='undefined' && module.exports)module.exports={create:create,animalLabel:animalLabel};
+  else root.DCCRecords={create:create,animalLabel:animalLabel};
 })(typeof window!=='undefined'?window:globalThis);
 
 
