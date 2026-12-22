@@ -66,3 +66,18 @@ test('a successful HTTP reply without records evidence cannot masquerade as a co
  await assert.rejects(s.bridge.request({question:'records'}),/did not include DCC records status/);
  assert.match(s.states.at(-1),/unavailable/);
 });
+
+test('primary display uses four UHF digits and preserves the separate ear tag',()=>{
+ const {animalLabel}=require('../dcc-records.js');
+ assert.equal(animalLabel({UHFNumber:'740086010000353',EarTag:'149'}),'UHF 0353 • ear tag 149');
+ assert.equal(animalLabel({UHFNumber:'740086010000149',EarTag:'149'}),'UHF 0149 • ear tag 149');
+ assert.equal(animalLabel({EarTag:'83'}),'Ear tag 83');
+});
+test('successful selection reports UHF identity first without changing the LIN',async()=>{
+ const values=new Map([['hm_auth_session','session']]);let status='';
+ const bridge=create({storage:{getItem:k=>values.get(k)||null},api:'https://dave.invalid',animalStatus:m=>status=m,
+ fetch:async()=>({ok:true,status:200,json:async()=>({access_token:'token'}),text:async()=>JSON.stringify({records_status:{status:'found'}})})});
+ bridge.show({records_status:{status:'found',animal:{LIN:'selected-lin',UHFNumber:'740086010000353',EarTag:'149',AnimalType:'Heifer'},counts:{treatments:6,weights:1},read_at:'2026-12-22T00:00:00Z'}});
+ assert.ok(status.startsWith('Selected: UHF 0353 • ear tag 149'));
+ let body={question:'history'};await bridge.request(body);assert.equal(body.animal_lin,'selected-lin');
+});
