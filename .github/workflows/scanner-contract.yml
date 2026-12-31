@@ -23,3 +23,4 @@ jobs:
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium --only-shell
       - run: python tests/dcc_mobile_browser.py
+      - run: python tests/scout_active_browser.py

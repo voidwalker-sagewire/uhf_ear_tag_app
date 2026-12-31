@@ -77,3 +77,29 @@ https://drive.google.com/file/d/1XDmvwWZwLfcMwVmmmPKQf3TrZziCr7lA/view
 Central register:
 https://docs.google.com/spreadsheets/d/1AXDlNFjZKbh5sAV_J7ujp3yKzRyJ6AHaNDkhDiNsQ_o/edit
 
+## December 31, 2026 — Active-animal lookup repair
+
+The owner resumed Scout development and approved work on active-animal lookup.
+Previously the first matching record won, without checking status; even a sold
+record could win over an active record. Printed-tag equality was also accepted
+as an RFID match. The candidate requires a full EPC match (whitespace ignored,
+leading zeros retained) and exactly one matching row with an explicit Active
+status (case/outer whitespace ignored). It never chooses another active row by
+order or assigns a short/printed tag. No Active match, missing status, multiple
+active matches, unavailable lookup and network failure remain reviewable.
+
+The pasture target uses the verified active count against the roster loaded for
+this operation. The banner separately displays raw tags scanned, lookups still
+checking and observations needing review. All valid scan observations, read
+counts, CSV exports and queued HeadCounter writes are retained independently of
+verification. Reload after editing the animal roster; restored observations are
+rechecked against that operation's fresh roster without creating new scan rows.
+This does not correct any animal's source data or certify physical completeness.
+
+Run the scanner contract suites above and
+`python tests/scout_active_browser.py` with Playwright Chromium installed. The
+mobile browser regression uses synthetic tenant/roster/upload responses at
+320 and 360 pixels; it checks the count, review cards, raw export and roster
+recheck after reload. Real C72 behavior, deployed source, sign-in, count
+accuracy and field acceptance remain pending.
+

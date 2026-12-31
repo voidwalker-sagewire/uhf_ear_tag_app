@@ -147,8 +147,8 @@ test('serialized Beacon recovery preserves its original target and operation',as
 function lookupScanner(extra={}){
   const c=scanner(extra);
   c.writeToSheet=()=>Promise.resolve();
-  c.loadTab=async()=>[{'Calf Tag':'917','UHF#':'740086010000014'}];
-  c.loadRanchTracker=async()=>[{source:'Ranch Tracker',tag:'933',uhf:'740086010000015'}];
+  c.loadTab=async()=>[{'Calf Tag':'917','UHF#':'740086010000014',Status:'Active'}];
+  c.loadRanchTracker=async()=>[{source:'Ranch Tracker',tag:'933',uhf:'740086010000015',status:'Active'}];
   return c;
 }
 test('same-tag rescan recovers a failed 0014 lookup to animal 917',async()=>{
