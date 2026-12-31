@@ -151,10 +151,10 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
   .headcount-banner.complete { border-color:var(--green); background:var(--green-dim); }
   .headcount-num { font-family:'Oswald',sans-serif; font-size:3rem; font-weight:700; color:var(--orange); line-height:1; min-width:70px; text-align:center; }
   .headcount-banner.complete .headcount-num { color:var(--green); }
-  .headcount-info { flex:1; }
+  .headcount-info { flex:1; min-width:0; }
   .headcount-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:4px; }
   .headcount-pasture { font-family:'Oswald',sans-serif; font-size:1rem; color:var(--text); }
-  .headcount-target { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .headcount-target { display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap; }
   .headcount-target input { width:70px; background:var(--bg); border:1px solid var(--border); border-radius:6px; color:var(--text); font-family:'Oswald',sans-serif; font-size:1rem; padding:4px 8px; outline:none; text-align:center; }
   .headcount-target input:focus { border-color:var(--orange); }
   .headcount-target label { font-size:0.75rem; color:var(--muted); }
@@ -415,12 +415,13 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     <div class="headcount-banner" id="headcountBanner" style="display:none">
       <div class="headcount-num" id="headcountNum">0</div>
       <div class="headcount-info">
-        <div class="headcount-label">Head Count</div>
+        <div class="headcount-label">Verified active head count</div>
         <div class="headcount-pasture" id="headcountPasture">—</div>
+        <div id="headcountVerification" style="margin-top:4px;font-size:.8rem;line-height:1.35;color:var(--text);">Tags scanned: 0 · Checking: 0 · Review: 0</div>
         <div class="headcount-target">
           <label>Target:</label>
           <input type="number" id="targetInput" placeholder="—" min="1" max="9999" />
-          <span id="completeBadge" class="complete-badge" style="display:none">✓ COMPLETE</span>
+          <span id="completeBadge" class="complete-badge" style="display:none">✓ TARGET MET</span>
         </div>
       </div>
     </div>
@@ -1374,6 +1375,7 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     renderSavedPastures();
     if(restoredHeadCount) {
       applyRestoredHeadCountUI();
+      verifyRestoredHeadCount();
       showToast('Restored '+Object.keys(uniqueTags).length+' scanned tags','good');
     }
     flushOfflineQueue();
@@ -1509,6 +1511,7 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     document.getElementById('headcountBanner').style.display='flex';
     document.getElementById('headcountPasture').textContent=name;
     document.getElementById('headcountNum').textContent='0';
+    document.getElementById('headcountVerification').textContent='Tags scanned: 0 · Checking: 0 · Review: 0';
     document.getElementById('completeBadge').style.display='none';
     document.getElementById('headcountBanner').className='headcount-banner';
     document.getElementById('tagInput').focus();
@@ -1572,6 +1575,7 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
       if(!record||!/^\d{15}$/.test(String(record.tag||''))||!record.pasture)return;
       record.readCount=Math.max(1,Number(record.readCount)||1);
       record.animal=undefined;
+      record.animalLookupState='pending';
       uniqueTags[key]=record;
       if(record.syncId)observationRefs[operationId+'|'+record.syncId]=record;
     });
@@ -1599,6 +1603,11 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     document.getElementById('headcountBanner').style.display='flex';
     document.getElementById('headcountPasture').textContent=currentPasture;
     renderTabs();scheduleHCVisualRefresh();
+  }
+  function verifyRestoredHeadCount(){
+    // Restored observations are evidence, not proof of current animal status.
+    // Recheck them against this operation's fresh roster without writing scans.
+    Object.keys(uniqueTags).forEach(function(key){lookupAnimal(key,uniqueTags[key]);});
   }
   function handleHeadCountKeydown(e){
     if(headCountPaused){
@@ -1866,17 +1875,32 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
   function uhfLookupKey(value) {
     return String(value == null ? '' : value).replace(/\s/g,'');
   }
+  function animalIsActive(record) {
+    return String(record.status == null ? '' : record.status).trim().toLowerCase()==='active';
+  }
   function applyAnimalMatch(records,record) {
     var scannedUhf=uhfLookupKey(record.tag);
-    var match=records.filter(function(r){
-      return r.tag===record.tag || (scannedUhf && uhfLookupKey(r.uhf)===scannedUhf);
-    })[0];
+    // A visual tag (including a reused short number) is never an RFID join.
+    var exact=records.filter(function(r){return scannedUhf && uhfLookupKey(r.uhf)===scannedUhf;});
+    var active=exact.filter(animalIsActive);
+    var match=active.length===1?active[0]:null;
+    record.animalLookupState=match?'active':active.length>1?'ambiguous':!exact.length?'unlinked':
+      exact.some(function(r){return !String(r.status == null ? '' : r.status).trim();})?'status-unknown':'inactive';
     record.animal=match||null;
     record.animalLookupError=null;
     record.animalLookupRetryAt=0;
     record.animalLookupAttempts=0;
-    debugLog(match?'Animal lookup matched':'Animal lookup completed; no linked record',
-      {epc:record.tag,source:match&&match.source,animalTag:match&&match.tag},match?'INFO':'WARN');
+    debugLog(match?'Active animal lookup matched':'Animal lookup requires review',
+      {epc:record.tag,state:record.animalLookupState,exactMatches:exact.length,activeMatches:active.length,source:match&&match.source,animalTag:match&&match.tag},match?'INFO':'WARN');
+  }
+  function animalReviewText(record) {
+    switch(record.animalLookupState){
+      case 'ambiguous':return ['Multiple active animals','More than one active animal has this full EPC. Check the assignments in your connected operation.'];
+      case 'inactive':return ['No active animal','This full EPC matches only records that are not Active. Check the tag assignment before counting it as an active animal.'];
+      case 'status-unknown':return ['Animal status unverified','A matching record has no confirmed Active status. Check the record before counting it.'];
+      case 'unavailable':return ['Animal lookup unavailable','The active roster is unavailable or lookup is disabled. The scan is retained as a raw RFID observation.'];
+      default:return ['Unlinked UHF','No animal record has this full EPC in your connected operation. Check the full EPC assignment in your animal records.'];
+    }
   }
   function retryFailedLookups() {
     if(animalLookupRetryTimer) clearTimeout(animalLookupRetryTimer);
@@ -1888,7 +1912,11 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     });
   }
   function lookupAnimal(key, record) {
-    if (!sheetId || !accessToken || operationFeatures.animal_lookup === false) { record.animal = null; return Promise.resolve(); }
+    if (!sheetId || !accessToken || operationFeatures.animal_lookup === false) {
+      record.animal=null;record.animalLookupState='unavailable';record.animalLookupError=null;
+      scheduleHCVisualRefresh();
+      return Promise.resolve();
+    }
     if(record.animalLookupPending) return record.animalLookupPending;
     if(record.animalLookupRetryAt && Date.now()<record.animalLookupRetryAt) return Promise.resolve();
     var epoch=onboardingAccountEpoch,requestedSheet=sheetId;
@@ -1905,6 +1933,7 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     }).catch(function(err) {
       if(epoch!==onboardingAccountEpoch || requestedSheet!==sheetId || uniqueTags[key]!==record) return;
       record.animal=null;
+      record.animalLookupState='error';
       record.animalLookupError=err.message||'Could not read animal records from Sheet';
       record.animalLookupRetryable=(!err.status || err.status===429 || err.status>=500) && !err.authRefreshFailed;
       record.animalLookupRetryAt=Date.now()+2500;
@@ -1936,11 +1965,12 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
     if (r.animal === undefined) { showToast('Still looking up this tag...'); return; }
     if (r.animalLookupError) { showDebugLog(); return; }
     if (r.animal === null) {
+      var review=animalReviewText(r);
       var missingOverlay=document.createElement('div');
       missingOverlay.className='modal-overlay';
       missingOverlay.id='animalModalOverlay';
       missingOverlay.onclick=function(e){if(e.target===missingOverlay)closeAnimalModal();};
-      missingOverlay.innerHTML='<div class="modal-sheet"><button class="modal-close" onclick="closeAnimalModal()">✕</button><div class="modal-title">Unlinked UHF</div><div class="modal-desc">No animal record is linked to this EPC in your connected operation. Add its full EPC to Animals in a new workspace, then reload Scout. Existing DCC records stay in their tracker tables.</div><div style="font-family:monospace;font-size:.9rem;overflow-wrap:anywhere;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;">'+esc(r.tag)+'</div><button class="hdr-menu" style="width:100%;margin-top:12px;" onclick="openMySheet()">Open my sheet</button><button class="hdr-menu" style="width:100%;margin-top:12px;" onclick="closeAnimalModal()">Close</button></div>';
+      missingOverlay.innerHTML='<div class="modal-sheet"><button class="modal-close" onclick="closeAnimalModal()">✕</button><div class="modal-title">'+esc(review[0])+'</div><div class="modal-desc">'+esc(review[1])+' Scan retained for review; not included in the verified active count. Reload Scout after correcting your animal records.</div><div style="font-family:monospace;font-size:.9rem;overflow-wrap:anywhere;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;">'+esc(r.tag)+'</div><button class="hdr-menu" style="width:100%;margin-top:12px;" onclick="openMySheet()">Open my sheet</button><button class="hdr-menu" style="width:100%;margin-top:12px;" onclick="closeAnimalModal()">Close</button></div>';
       document.body.appendChild(missingOverlay);
       return;
     }
@@ -1981,8 +2011,14 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
 
   function updateHeadcountBanner(){
     var keys=Object.keys(uniqueTags).filter(function(k){return uniqueTags[k].pasture===currentPasture;});
-    var count=keys.length;
+    var count=0,pending=0;
+    keys.forEach(function(k){
+      var r=uniqueTags[k];
+      if(r.animalLookupState==='active' && r.animal && animalIsActive(r.animal))count++;
+      else if(r.animal===undefined)pending++;
+    });
     document.getElementById('headcountNum').textContent=count;
+    document.getElementById('headcountVerification').textContent='Tags scanned: '+keys.length+' · Checking: '+pending+' · Review: '+(keys.length-count-pending);
     var target=parseInt(document.getElementById('targetInput').value)||0;
     var banner=document.getElementById('headcountBanner');
     var badge=document.getElementById('completeBadge');
@@ -2093,7 +2129,7 @@ if (location.hostname === 'herdmate.ag' && location.pathname === '/' && !new URL
         :(r.firstGPS?'<span class="gps-line" style="color:#555">⏳ fetching weather...</span>':'');
       var syncHtml=r.synced===null?'<span style="color:var(--orange);font-size:.8rem">⏳</span>':r.synced?'<span style="color:var(--green);font-size:.8rem">✅</span>':'<span style="color:var(--red);font-size:.75rem">⚠️</span>';
       var animalHtml=r.animal===undefined?'<span style="color:var(--muted);font-size:.75rem">⏳ checking animal records...</span>'
-        :r.animal===null?(r.animalLookupError?'<span style="color:var(--red);font-size:.72rem">⚠️ Lookup failed — tap for log</span>':'<span style="color:var(--orange);font-size:.75rem">⚠ Unlinked UHF</span>')
+        :r.animal===null?(r.animalLookupError?'<span style="color:var(--red);font-size:.72rem">⚠️ Lookup failed — tap for log</span>':'<span style="color:var(--orange);font-size:.75rem">⚠ '+esc(animalReviewText(r)[0])+'</span>')
         :'<span style="color:var(--green);font-size:.78rem;text-decoration:underline">🐄 '+esc(r.animal.tag||'')+' — tap for record</span>';
       rows+='<tr class="'+(i===0?'flash':'')+'" onclick="showAnimalModal(\''+esc(k).replace(/'/g,"\\'").replace(/"/g,'&quot;')+'\')" style="cursor:pointer"><td style="color:var(--muted);font-size:.75rem">'+(filtered.length-i)+'</td><td class="tag-id">'+esc(r.tag)+'</td><td><span class="chip">'+esc(r.pasture)+'</span></td><td><span style="font-size:.82rem">'+r.firstTime+'</span>'+gpsHtml+'<br>'+animalHtml+'</td><td><span class="read-count">'+r.readCount+'x</span></td><td>'+syncHtml+'</td></tr>';
     });
